@@ -225,6 +225,12 @@ class OptimizedRecorder:
                 detected_fps = float(fps_str)
             
             _LOGGER.debug("Detected stream FPS for %s: %.2f", rtsp_url[:50], detected_fps)
+            # Plausibilitaet (13.09.2026): ffprobe meldete fuer Ring-Stroeme 90000 — die
+            # Zeitbasis. Mit -r 90000 im Container las die spaetere Analyse denselben Wert
+            # und renderte endlos. Unplausibel -> keine Rate setzen.
+            if not 1.0 <= detected_fps <= 60.0:
+                _LOGGER.warning("Implausible stream FPS %.1f, not setting -r", detected_fps)
+                return None
             return detected_fps
         except asyncio.TimeoutError:
             _LOGGER.warning("FPS detection timed out for stream")
