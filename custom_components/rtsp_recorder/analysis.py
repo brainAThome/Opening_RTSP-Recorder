@@ -122,8 +122,16 @@ async def _get_video_fps(video_path: str) -> float:
             fps_str = stdout.decode().strip()
             if "/" in fps_str:
                 num, den = fps_str.split("/")
-                return float(num) / float(den)
-            return float(fps_str)
+                fps = float(num) / float(den)
+            else:
+                fps = float(fps_str)
+            # Plausibilitaet: Ring-Aufnahmen melden per r_frame_rate teils 90000/1 — das
+            # ist die Zeitbasis des Stroms, keine Bildrate. Mit -r 90000 lief ffmpeg beim
+            # annotierten Video am 13.09.2026 ueber eine Stunde auf ~3 Kernen je Analyse
+            # (vier gleichzeitig, HA bei 1200 % CPU, Datei 200 MB fuer 121 Bilder).
+            if 1.0 <= fps <= 60.0:
+                return fps
+            _LOGGER.warning("Implausible video FPS %.1f for %s, using 15", fps, video_path)
     except Exception as e:
         _LOGGER.debug("Failed to get video FPS: %s", e)
     return 15.0  # Fallback to 15 FPS
