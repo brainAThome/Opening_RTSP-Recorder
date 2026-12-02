@@ -6,6 +6,38 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
+## [1.4.0-beta6] - 2026-12-02
+
+### Added
+- Kameras lassen sich einzeln deaktivieren: Schalter „Auto-Aufnahme bei Bewegung"
+  im Pro-Kamera-Tab der Karte, gespeichert als `enabled_<Kamera>`. Ein fehlender
+  Eintrag heißt „aktiv", bestehende Konfigurationen bleiben unverändert. Abgeschaltet
+  wird nur die bewegungsgesteuerte Aufnahme, Aufnahmen über den Service gehen weiter.
+
+### Fixed
+- Speicherverbrauch der Analyse-Übersicht: `analysis_helpers.py` las bei jedem Aufruf
+  jede `result.json` ein und behielt alle Ergebnisse im Speicher. Bei 5565 Analysen
+  (1,9 GB) brauchte ein Aufruf 3,5 GB und 15 s; überlagerte Aufrufe ließen den Kernel
+  Home Assistant am 02.12.2026 wegen Speichermangel beenden. Geladen wird jetzt nur,
+  was der Aufruf braucht (gemessen: 0,2 s und 48 MB, Rückgaben gleich).
+- Unplausible Bildraten: ffprobe meldet für manche Aufnahmen `90000/1` als
+  `r_frame_rate`, die Zeitbasis. Die Analyse renderte das annotierte Video damit
+  bis zu 78 Minuten lang. Angenommen werden nur noch Werte von 1 bis 60, sonst
+  rechnet die Analyse mit dem Ersatzwert 15.
+- Kameras mit G.711-Ton (`pcm_alaw`, `pcm_mulaw`) ließen sich nicht aufnehmen, weil
+  MP4 diesen Ton mit `-c copy` nicht aufnimmt. Scheitert der erste ffmpeg-Lauf daran,
+  folgt ein zweiter, der das Bild kopiert und den Ton als AAC schreibt.
+- Tab-Leiste der Einstellungen: Bei acht Tabs lag „Löschen" auf dem Desktop außerhalb
+  der Karte und war nicht erreichbar. Die Tabs sind schmaler und stehen in einer
+  Zeile; wird es trotzdem eng, lässt sich die Leiste verschieben.
+
+### Notes
+- Neue Tests ohne Home Assistant (`python3 -m unittest`):
+  `tests/test_analysis_helpers.py`, `tests/test_fps_plausibility.py`,
+  `tests/test_recorder_aac_fallback.py`.
+- Bildraten-Prüfung und Kamera-Schalter liefen seit August und September 2026 nur in
+  der eigenen Installation und fehlten in den Veröffentlichungen bis `beta5`.
+
 ## [1.4.0-beta5] - 2026-06-24
 
 ### Added
