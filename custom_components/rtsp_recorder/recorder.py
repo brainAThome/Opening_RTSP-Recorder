@@ -136,7 +136,9 @@ async def _monitor_recording(
     process: asyncio.subprocess.Process,
     tmp_path: str,
     final_path: str,
-    on_complete: Optional[RecordingCallback] = None
+    on_complete: Optional[RecordingCallback] = None,
+    rtsp_url: Optional[str] = None,
+    duration: Optional[int] = None,
 ) -> None:
     """Monitor FFmpeg process and finalize recording on completion.
     
@@ -164,12 +166,56 @@ async def _monitor_recording(
         log_to_file(f"FFmpeg finished with code {process.returncode}")
         
         if process.returncode != 0:
-            error_msg = f"FFmpeg exited with code {process.returncode}"
-            # Log last 500 chars of stderr for debugging
-            if stderr:
-                stderr_text = stderr.decode('utf-8', errors='replace')[-500:]
-                log_to_file(f"FFmpeg STDERR: {stderr_text}")
-            log_to_file(f"FFmpeg ERROR: {error_msg}")
+            stderr_text = stderr.decode('utf-8', errors='replace')[-500:] if stderr else ""
+            if (
+                rtsp_url
+                and duration
+                and any(
+                    tok in stderr_text
+                    for tok in (
+                        "Could not find tag for codec",
+                        "not currently supported in container",
+                        "pcm_mulaw",
+                        "pcm_alaw",
+                    )
+                )
+            ):
+                try:
+                    if os.path.exists(tmp_path):
+                        os.remove(tmp_path)
+                except OSError:
+                    pass
+                log_to_file("FFmpeg audio codec unsupported in MP4 container; retrying with -c:v copy -c:a aac")
+                retry_cmd = [
+                    "ffmpeg", "-y",
+                    "-rtsp_transport", "tcp",
+                    "-timeout", "5000000",
+                    "-i", rtsp_url,
+                    "-t", str(duration),
+                    "-c:v", "copy",
+                    "-c:a", "aac",
+                    "-b:a", "64k",
+                    "-ar", "16000",
+                    "-ac", "1",
+                    "-f", "mp4",
+                    "-movflags", "+faststart",
+                    tmp_path,
+                ]
+                retry_proc = await asyncio.create_subprocess_exec(
+                    *retry_cmd,
+                    stdout=asyncio.subprocess.PIPE,
+                    stderr=asyncio.subprocess.PIPE,
+                )
+                _, retry_stderr = await retry_proc.communicate()
+                log_to_file(f"FFmpeg AAC-fallback finished with code {retry_proc.returncode}")
+                process = retry_proc
+                stderr = retry_stderr
+                stderr_text = stderr.decode('utf-8', errors='replace')[-500:] if stderr else ""
+            if process.returncode != 0:
+                error_msg = f"FFmpeg exited with code {process.returncode}"
+                if stderr_text:
+                    log_to_file(f"FFmpeg STDERR: {stderr_text}")
+                log_to_file(f"FFmpeg ERROR: {error_msg}")
         
         # Check if file exists and has size > 0
         if os.path.exists(tmp_path):
@@ -288,7 +334,12 @@ async def async_record_stream(
         raise
     
     # Create background task to handle the rename when finished
-    hass.async_create_task(_monitor_recording(process, tmp_path, output_path, on_complete))
+    hass.async_create_task(
+        _monitor_recording(
+            process, tmp_path, output_path, on_complete,
+            rtsp_url=rtsp_url, duration=duration,
+        )
+    )
     
     return process
 
