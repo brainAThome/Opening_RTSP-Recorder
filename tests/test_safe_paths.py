@@ -1,10 +1,19 @@
 """File requests must stay below the configured folder (path traversal)."""
 
 import asyncio
+import sys
+from pathlib import Path
 
 import pytest
 
-from safe_paths import IMAGE_SUFFIXES, VIDEO_SUFFIXES, resolve_media_file
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "custom_components" / "rtsp_recorder"))
+
+from safe_paths import (  # noqa: E402
+    IMAGE_SUFFIXES,
+    VIDEO_SUFFIXES,
+    resolve_media_file,
+)
 
 
 @pytest.fixture
@@ -43,6 +52,7 @@ def test_serves_image_below_base(media):
         ("link", "private.jpg"),
         ("Garten hinten", "notes.txt"),
         ("Garten hinten", "missing.jpg"),
+        ("Garten hinten", "x" * 300 + ".jpg"),
     ],
 )
 def test_rejects_everything_else(media, camera, filename):

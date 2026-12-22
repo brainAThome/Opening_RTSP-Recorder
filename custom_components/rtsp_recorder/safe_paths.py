@@ -23,10 +23,9 @@ def resolve_media_file(
             return None
     root = Path(base).resolve()
     target = (root / camera / filename).resolve()
-    if (
-        target.suffix.lower() not in suffixes
-        or not target.is_relative_to(root)
-        or not target.is_file()
-    ):
+    if target.suffix.lower() not in suffixes or not target.is_relative_to(root):
         return None
-    return target
+    try:
+        return target if target.is_file() else None
+    except OSError:  # name too long (Python 3.13 raises, 3.14 returns False)
+        return None

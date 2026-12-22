@@ -11,11 +11,14 @@ Die stabile 1.3.1 mit dieser Sicherheitskorrektur, ohne neue Funktionen.
   prüfte den Kameranamen nicht auf absolute Pfade. Wer die Weboberfläche von Home
   Assistant erreichte, konnte damit ohne Anmeldung Dateien außerhalb des
   Bilderordners lesen, auch `secrets.yaml` und die Anmeldetoken unter `.storage`.
-  Betroffen sind alle Fassungen ab 1.0.9. Ausgeliefert werden jetzt nur noch Bilder,
-  die nach Auflösung aller Verweise unter dem eingestellten Ordner liegen.
-- Nach dem Update Home Assistant neu starten. War die Oberfläche aus dem Internet
-  oder für Fremde im Netz erreichbar, danach die Werte aus `secrets.yaml` erneuern,
-  langlebige Zugriffstoken löschen und neu anlegen und alle Sitzungen abmelden.
+  Betroffen sind 1.0.9 bis 1.3.1 und die Vorabfassungen bis 1.4.0-beta6. Ausgeliefert
+  werden jetzt nur noch Bilder, die nach Auflösung aller Verweise unter dem
+  eingestellten Ordner liegen.
+- Nach dem Update Home Assistant neu starten, erst dann ist die Lücke zu. War die
+  Oberfläche aus dem Internet oder für Fremde im Netz erreichbar, danach alles
+  erneuern, was in der Konfiguration steht: Werte aus `secrets.yaml`, Zugangsdaten in
+  Integrationen, Kamerakennwörter, Kennwörter der Home-Assistant-Benutzer und
+  langlebige Zugriffstoken. Dazu alle Sitzungen abmelden.
 - Einzelheiten: Sicherheitshinweis GHSA-92cf-wgch-j7q7.
 
 ### Changed
@@ -27,7 +30,9 @@ Die stabile 1.3.1 mit dieser Sicherheitskorrektur, ohne neue Funktionen.
   Hauptzweig, die nie herausgegeben wurden. Sie haben die Lücke. Die Reparatur ist
   drin, wenn es `custom_components/rtsp_recorder/safe_paths.py` gibt.
 - Vorschaubilder lassen sich weiterhin ohne Anmeldung abrufen, wenn Kameraname und
-  Dateiname bekannt sind.
+  Dateiname bekannt sind. Liegen sie unter `/config/www`, gilt das auch über `/local/`.
+- Ein einzelner Kameraordner, der als Verweis aus dem Bilderordner hinausführt, wird
+  nicht mehr ausgeliefert. Der ganze Bilderordner darf weiter ein Verweis sein.
 
 ---
 
