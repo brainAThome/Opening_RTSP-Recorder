@@ -6,6 +6,32 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
+## [1.4.0-beta7] - 2026-12-22
+
+### Security
+- Die Adresse für Vorschaubilder (`/api/rtsp_recorder/thumbnail/<Kamera>/<Datei>`)
+  prüfte den Kameranamen nicht auf absolute Pfade. Wer die Weboberfläche von Home
+  Assistant erreichte, konnte damit ohne Anmeldung Dateien außerhalb des
+  Bilderordners lesen, auch `secrets.yaml` und die Anmeldetoken unter `.storage`.
+  Betroffen sind alle Fassungen von 1.0.9 bis 1.4.0-beta6. Ausgeliefert werden jetzt
+  nur noch Bilder, die nach Auflösung aller Verweise unter dem eingestellten Ordner
+  liegen.
+- Die Adresse für Videos (`/api/rtsp_recorder/video/<Kamera>/<Datei>`, seit
+  1.4.0-beta2) hatte denselben Fehler, verlangt aber eine Anmeldung und gab nur
+  `.mp4`-Dateien aus. Sie nutzt jetzt dieselbe Prüfung.
+- Nach dem Update Home Assistant neu starten. War die Oberfläche aus dem Internet
+  oder für Fremde im Netz erreichbar, danach die Werte aus `secrets.yaml` erneuern,
+  langlebige Zugriffstoken löschen und neu anlegen und alle Sitzungen abmelden.
+
+### Changed
+- Die beiden HTTP-Ansichten stehen jetzt in `media_views.py`, die Pfadprüfung in
+  `safe_paths.py`.
+
+### Notes
+- Vorschaubilder lassen sich weiterhin ohne Anmeldung abrufen, wenn Kameraname und
+  Dateiname bekannt sind.
+- Neue Tests: `tests/test_safe_paths.py`.
+
 ## [1.4.0-beta6] - 2026-12-02
 
 ### Added
