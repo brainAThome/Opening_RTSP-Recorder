@@ -8,6 +8,7 @@ from aiohttp import web
 from homeassistant.components.http import HomeAssistantView
 
 from .const import DOMAIN
+from .safe_paths import IMAGE_SUFFIXES, VIDEO_SUFFIXES, resolve_media_file
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -36,20 +37,14 @@ class ThumbnailView(HomeAssistantView):
         self, request: web.Request, camera: str, filename: str
     ) -> web.Response:
         """Handle thumbnail request."""
-        # Security: Prevent path traversal
-        if ".." in camera or ".." in filename or "/" in filename or "\\" in filename:
-            return web.Response(status=403, text="Forbidden")
-
-        # Build full path - use dynamic path lookup
-        snapshot_path = self._get_snapshot_path()
-        file_path = os.path.join(snapshot_path, camera, filename)
 
         # Read file in executor to avoid blocking the event loop
         def _read_file():
-            if not os.path.isfile(file_path):
-                return None
-            with open(file_path, "rb") as f:
-                return f.read()
+            # Security: only images below the snapshot folder, see safe_paths.py
+            target = resolve_media_file(
+                self._get_snapshot_path(), camera, filename, IMAGE_SUFFIXES
+            )
+            return target.read_bytes() if target else None
 
         # Determine content type
         content_type = "image/jpeg"
@@ -65,7 +60,7 @@ class ThumbnailView(HomeAssistantView):
                 return web.Response(status=404, text="Not found")
             return web.Response(body=data, content_type=content_type)
         except Exception as e:
-            _LOGGER.error(f"Error reading thumbnail {file_path}: {e}")
+            _LOGGER.error("Error reading thumbnail: %s", e)
             return web.Response(status=500, text="Internal error")
 
 
@@ -104,18 +99,19 @@ class VideoStreamView(HomeAssistantView):
         self, request: web.Request, camera: str, filename: str
     ) -> web.StreamResponse:
         """Handle video request with Range support for progressive playback."""
-        # Security: Prevent path traversal
-        if ".." in camera or ".." in filename or "/" in filename or "\\" in filename:
-            return web.Response(status=403, text="Forbidden")
-
         if not filename.lower().endswith(".mp4"):
             return web.Response(status=400, text="Only MP4 supported")
 
-        storage_path = self._get_storage_path()
-        file_path = os.path.join(storage_path, camera, filename)
-
-        # Check file exists
-        if not os.path.isfile(file_path):
+        # Security: only videos below the storage folder, see safe_paths.py
+        file_path = await asyncio.get_running_loop().run_in_executor(
+            None,
+            resolve_media_file,
+            self._get_storage_path(),
+            camera,
+            filename,
+            VIDEO_SUFFIXES,
+        )
+        if file_path is None:
             return web.Response(status=404, text="Not found")
 
         file_size = os.path.getsize(file_path)
