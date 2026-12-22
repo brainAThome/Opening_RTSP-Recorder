@@ -64,43 +64,30 @@ def test_video_suffix_only(media):
 
 
 def test_encoded_slash_through_aiohttp(media):
-    """aiohttp hands ``%2F`` decoded to the view, so check the decoded value."""
+    """aiohttp hands ``%2F`` decoded to the view, so check the decoded value.
+
+    Resolves the route without a server, because the Home Assistant test plugin
+    blocks sockets. The loop is our own: asyncio.run() would leave later tests
+    without a current event loop.
+    """
     web = pytest.importorskip("aiohttp.web")
-    from aiohttp import ClientSession
-    from yarl import URL
+    from aiohttp.test_utils import make_mocked_request
 
-    seen = []
+    app = web.Application()
+    app.router.add_get("/thumbnail/{camera}/{filename}", lambda request: None)
 
-    async def view(request):
-        camera, filename = request.match_info["camera"], request.match_info["filename"]
-        seen.append(camera)
-        target = resolve_media_file(str(media), camera, filename, IMAGE_SUFFIXES)
-        return (
-            web.Response(body=target.read_bytes())
-            if target
-            else web.Response(status=404)
-        )
-
-    async def run():
-        app = web.Application()
-        app.router.add_get("/thumbnail/{camera}/{filename}", view)
-        runner = web.AppRunner(app)
-        await runner.setup()
-        site = web.TCPSite(runner, "127.0.0.1", 0)
-        await site.start()
-        port = site._server.sockets[0].getsockname()[1]
-        encoded = str(media.parent / "secret").replace("/", "%2F")
+    def answer(path):
+        loop = asyncio.new_event_loop()
         try:
-            async with ClientSession() as session:
-                codes = []
-                for path in ("Garten%20hinten/a.JPG", f"{encoded}/private.jpg"):
-                    async with session.get(
-                        URL(f"http://127.0.0.1:{port}/thumbnail/{path}", encoded=True)
-                    ) as answer:
-                        codes.append(answer.status)
-                return codes
+            request = make_mocked_request("GET", f"/thumbnail/{path}")
+            match = loop.run_until_complete(app.router.resolve(request))
         finally:
-            await runner.cleanup()
+            loop.close()
+        camera, filename = match["camera"], match["filename"]
+        return camera, resolve_media_file(str(media), camera, filename, IMAGE_SUFFIXES)
 
-    assert asyncio.run(run()) == [200, 404]
-    assert seen[1].startswith("/")
+    secret = str(media.parent / "secret")
+    camera, target = answer("Garten%20hinten/a.JPG")
+    assert camera == "Garten hinten" and target is not None
+    camera, target = answer(f"{secret.replace('/', '%2F')}/private.jpg")
+    assert camera == secret and target is None
